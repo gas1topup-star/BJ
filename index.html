@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎰 Blackjack Online - P2P (ไม่ต้องติดตั้ง)</title>
+<script src="https://unpkg.com/peerjs@1.4.7/dist/peerjs.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0f0f1a;--card:#1a1a2e;--panel:#16162a;--border:#2a2a45;--borderL:#3a3a5a;--text:#fff;--text2:#8b8ba7;--muted:#5a5a7a;--gold:#ffd700;--blue:#4f6af5;--green:#22c55e;--red:#ef4444;--purple:#8b5cf6;--orange:#f59e0b}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif}
+body{background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
+.bg{position:fixed;top:0;left:0;width:100%;height:100%;background:radial-gradient(ellipse at 20% 50%,rgba(79,106,245,0.08) 0%,transparent 50%),radial-gradient(ellipse at 80% 50%,rgba(139,92,246,0.06) 0%,transparent 50%);pointer-events:none;z-index:0}
+.hidden{display:none!important}
+
+/* Screens */
+.screen{display:none;position:relative;z-index:1;min-height:100vh}
+.screen.active{display:block}
+
+/* Auth */
+.auth{display:flex;align-items:center;justify-content:center;min-height:100vh}
+.auth-box{background:var(--card);border:1px solid var(--border);border-radius:24px;padding:48px;width:100%;max-width:440px;box-shadow:0 0 30px rgba(79,106,245,0.15);position:relative;overflow:hidden;margin:20px}
+.auth-box::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--blue),var(--purple),var(--gold))}
+.auth-logo{text-align:center;margin-bottom:32px}
+.auth-logo h1{font-size:2.2em;font-weight:800;background:linear-gradient(135deg,var(--gold),#ffaa00);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.auth-logo p{color:var(--text2);margin-top:8px;font-size:0.95em}
+.fg{margin-bottom:20px}
+.fl{display:block;font-size:0.85em;font-weight:500;color:var(--text2);margin-bottom:8px;text-transform:uppercase;letter-spacing:0.5px}
+.fi{width:100%;padding:14px 16px;background:var(--panel);border:1px solid var(--border);border-radius:12px;color:var(--text);font-size:1em;transition:all 0.2s}
+.fi:focus{outline:none;border-color:var(--blue);box-shadow:0 0 0 3px rgba(79,106,245,0.15)}
+.btn{width:100%;padding:14px;border:none;border-radius:12px;font-size:1em;font-weight:600;cursor:pointer;transition:all 0.2s;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn:hover{transform:translateY(-1px)}
+.btn-pri{background:linear-gradient(135deg,var(--blue),var(--purple));color:#fff;box-shadow:0 4px 15px rgba(79,106,245,0.3)}
+.btn-pri:hover{box-shadow:0 6px 20px rgba(79,106,245,0.4)}
+.btn-sec{background:transparent;border:1px solid var(--borderL);color:var(--text2)}
+.btn-sec:hover{border-color:var(--blue);color:var(--text);background:rgba(79,106,245,0.1)}
+.btn-gold{background:linear-gradient(135deg,#ffd700,#ffaa00);color:#1a1a2e;font-weight:700;box-shadow:0 4px 15px rgba(255,215,0,0.3)}
+.btn-red{background:linear-gradient(135deg,var(--red),#dc2626);color:#fff}
+.btn-grn{background:linear-gradient(135deg,var(--green),#16a34a);color:#fff}
+.btn-sm{padding:8px 16px;font-size:0.85em;width:auto}
+.err{color:var(--red);font-size:0.85em;margin-bottom:16px;text-align:center;min-height:20px}
+.suc{color:var(--green);font-size:0.85em;margin-bottom:16px;text-align:center}
+
+/* Lobby */
+.top{background:rgba(22,22,42,0.8);backdrop-filter:blur(20px);border-bottom:1px solid var(--border);padding:16px 32px;display:flex;justify-content:space-between;align-items:center;position:sticky;top:0;z-index:100}
+.logo-s{font-size:1.5em;font-weight:800;background:linear-gradient(135deg,var(--gold),#ffaa00);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.ubar{display:flex;align-items:center;gap:16px}
+.cpill{background:linear-gradient(135deg,rgba(255,215,0,0.15),rgba(255,170,0,0.1));border:1px solid rgba(255,215,0,0.3);border-radius:50px;padding:8px 20px;display:flex;align-items:center;gap:8px;font-weight:600;color:var(--gold)}
+.lc{max-width:1200px;margin:0 auto;padding:32px}
+.lh{display:flex;justify-content:space-between;align-items:center;margin-bottom:32px;flex-wrap:wrap;gap:16px}
+.lh h2{font-size:1.8em;font-weight:700}
+.lh p{color:var(--text2);margin-top:4px}
+.room-id-box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px;margin-bottom:24px;text-align:center}
+.room-id-box h3{margin-bottom:12px;color:var(--gold)}
+.room-id-display{font-size:2em;font-weight:800;letter-spacing:4px;background:linear-gradient(135deg,var(--blue),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;margin:12px 0}
+.copy-btn{padding:8px 20px;background:var(--panel);border:1px solid var(--border);color:var(--text);border-radius:8px;cursor:pointer;font-weight:600}
+.copy-btn:hover{border-color:var(--blue)}
+.share-text{color:var(--text2);font-size:0.9em;margin-top:12px}
+
+/* Players List */
+.players-list{display:flex;gap:16px;flex-wrap:wrap;justify-content:center;margin-bottom:24px}
+.player-tag{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px 20px;display:flex;align-items:center;gap:8px}
+.player-tag.host{border-color:var(--gold)}
+.player-tag.me{border-color:var(--blue)}
+.player-tag .dot{width:8px;height:8px;border-radius:50%;background:var(--green)}
+
+/* Game */
+.gl{display:grid;grid-template-columns:320px 1fr;min-height:calc(100vh - 69px)}
+.sb{background:var(--panel);border-right:1px solid var(--border);padding:24px;display:flex;flex-direction:column;gap:20px}
+.ss{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:20px}
+.st{font-size:0.85em;font-weight:600;color:var(--text2);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:16px}
+.big{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.bi{flex:1;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:12px;color:var(--text);font-size:1.1em;font-weight:600;text-align:center}
+.bm{display:flex;gap:8px;margin-bottom:16px}
+.bmx{flex:1;padding:8px;background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text2);font-weight:600;cursor:pointer;transition:all 0.2s;text-align:center;font-size:0.85em}
+.bmx:hover{border-color:var(--blue);color:var(--text)}
+.ag{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px}
+.ab{padding:14px;border-radius:12px;border:1px solid var(--border);background:var(--panel);color:var(--text2);font-weight:600;cursor:pointer;transition:all 0.2s;display:flex;flex-direction:column;align-items:center;gap:4px}
+.ab:hover:not(:disabled){border-color:var(--blue);color:var(--text);background:rgba(79,106,245,0.1)}
+.ab:disabled{opacity:0.4;cursor:not-allowed}
+.pbb{width:100%;padding:16px;background:linear-gradient(135deg,var(--blue),var(--purple));color:#fff;border:none;border-radius:12px;font-weight:700;font-size:1.1em;cursor:pointer;transition:all 0.2s;box-shadow:0 4px 15px rgba(79,106,245,0.3)}
+.pbb:hover{box-shadow:0 6px 20px rgba(79,106,245,0.4);transform:translateY(-1px)}
+.pbb:disabled{opacity:0.4;cursor:not-allowed;transform:none}
+
+.gt{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px;position:relative}
+.tf{width:100%;max-width:900px;aspect-ratio:16/9;background:linear-gradient(180deg,#1a3a2a 0%,#0d2818 100%);border-radius:50% / 30%;border:4px solid #2a5a3a;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:40px 60px;box-shadow:inset 0 0 100px rgba(0,0,0,0.5),0 0 50px rgba(0,0,0,0.3)}
+.ha{display:flex;flex-direction:column;align-items:center;gap:12px}
+.hl{color:rgba(255,255,255,0.5);font-size:0.9em;font-weight:600;text-transform:uppercase;letter-spacing:1px}
+.hs{color:var(--gold);font-size:1.3em;font-weight:700;text-shadow:0 0 10px rgba(255,215,0,0.3)}
+.cr{display:flex;gap:-15px;justify-content:center}
+.pc{width:90px;height:130px;background:#fff;border-radius:10px;display:flex;flex-direction:column;justify-content:space-between;padding:8px;box-shadow:0 4px 15px rgba(0,0,0,0.3);font-weight:700;font-size:1.1em;animation:cd 0.4s cubic-bezier(0.34,1.56,0.64,1);margin-left:-25px;position:relative;z-index:1}
+.pc:first-child{margin-left:0}
+@keyframes cd{from{transform:translateY(-100px) rotate(-10deg);opacity:0}to{transform:translateY(0) rotate(0deg);opacity:1}}
+.pc.r{color:#dc2626}
+.pc.bk{color:#1f2937}
+.cct{font-size:0.9em}
+.cc{text-align:center;font-size:2.2em;line-height:1}
+.ccb{font-size:0.9em;transform:rotate(180deg)}
+.pcb{background:linear-gradient(135deg,#7c2d12,#9a3412);border:2px solid #fff;display:flex;align-items:center;justify-content:center}
+.pcb::after{content:'♠';font-size:2.5em;color:rgba(255,255,255,0.3)}
+.tc{text-align:center}
+.tc .mt{color:rgba(255,255,255,0.4);font-size:1.1em;letter-spacing:3px;margin-bottom:8px}
+.tc .st{color:rgba(255,255,255,0.25);font-size:0.85em;letter-spacing:2px}
+
+.table-players{display:flex;gap:30px;margin-top:20px;flex-wrap:wrap;justify-content:center}
+.tp{background:rgba(0,0,0,0.5);border:2px solid var(--border);border-radius:16px;padding:16px;min-width:160px;text-align:center;transition:all 0.3s}
+.tp.active{border-color:var(--blue);box-shadow:0 0 20px rgba(79,106,245,0.3)}
+.tp.winner{border-color:var(--green);box-shadow:0 0 20px rgba(34,197,94,0.3)}
+.tp.loser{border-color:var(--red);box-shadow:0 0 20px rgba(239,68,68,0.3)}
+.tpn{font-weight:700;margin-bottom:6px;font-size:0.95em}
+.tpb{font-size:0.8em;color:var(--gold);margin-bottom:8px}
+.tpc{display:flex;justify-content:center;gap:-8px;margin-bottom:8px}
+.mc{width:35px;height:50px;background:#fff;border-radius:5px;margin-left:-10px;display:flex;align-items:center;justify-content:center;font-size:0.65em;font-weight:700}
+.mc:first-child{margin-left:0}
+.mc.r{color:#dc2626}
+.mc.bk{color:#1f2937}
+.tps{font-size:0.85em;color:var(--text2)}
+
+.ro{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,0.9);backdrop-filter:blur(10px);padding:40px 60px;border-radius:24px;border:2px solid;text-align:center;z-index:50;animation:rp 0.5s cubic-bezier(0.34,1.56,0.64,1)}
+@keyframes rp{from{transform:translate(-50%,-50%) scale(0);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
+.ro.w{border-color:var(--green);box-shadow:0 0 50px rgba(34,197,94,0.4)}
+.ro.l{border-color:var(--red);box-shadow:0 0 50px rgba(239,68,68,0.4)}
+.ro.d{border-color:var(--gold);box-shadow:0 0 50px rgba(255,215,0,0.4)}
+.ro.bj{border-color:var(--gold);box-shadow:0 0 60px rgba(255,215,0,0.6);animation:rp 0.5s cubic-bezier(0.34,1.56,0.64,1),pu 2s infinite}
+@keyframes pu{0%,100%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.03)}}
+.rt{font-size:2.5em;font-weight:800;margin-bottom:12px}
+.rt.w{color:var(--green)}
+.rt.l{color:var(--red)}
+.rt.d{color:var(--gold)}
+.rt.bj{background:linear-gradient(135deg,var(--gold),#ff6b00);-webkit-background-clip:text;-webkit-text-fill-color:transparent}
+.ra{font-size:1.5em;font-weight:600}
+.ra.pos{color:var(--green)}
+.ra.neg{color:var(--red)}
+
+.conn-status{position:fixed;top:20px;right:20px;padding:8px 16px;border-radius:20px;font-size:0.8em;font-weight:600;z-index:1000}
+.conn-status.online{background:rgba(34,197,94,0.2);color:var(--green);border:1px solid rgba(34,197,94,0.3)}
+.conn-status.offline{background:rgba(239,68,68,0.2);color:var(--red);border:1px solid rgba(239,68,68,0.3)}
+.conn-status.connecting{background:rgba(245,158,11,0.2);color:var(--orange);border:1px solid rgba(245,158,11,0.3)}
+
+.chat-box{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:12px;height:150px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;margin-bottom:8px}
+.chat-msg{font-size:0.85em;padding:6px 10px;background:var(--panel);border-radius:8px}
+.chat-msg .name{color:var(--blue);font-weight:600}
+.chat-input{display:flex;gap:8px}
+.chat-input input{flex:1;padding:10px;background:var(--panel);border:1px solid var(--border);border-radius:8px;color:var(--text)}
+.chat-input button{padding:10px 16px;background:var(--blue);color:#fff;border:none;border-radius:8px;cursor:pointer;font-weight:600}
+
+@media(max-width:768px){
+.gl{grid-template-columns:1fr}
+.sb{border-right:none;border-bottom:1px solid var(--border)}
+.pc{width:60px;height:88px}
+.tf{padding:20px;aspect-ratio:auto;min-height:400px}
+.top{padding:12px 16px}
+.lh{flex-direction:column}
+}
+</style>
+</head>
+<body>
+<div class="bg"></div>
+<div class="conn-status offline" id="conn-status">🔴 Offline</div>
+
+<!-- SCREEN 1: LOGIN -->
+<div class="screen active" id="screen-login">
+<div class="auth">
+<div class="auth-box">
+<div class="auth-logo"><h1>🎰 BLACKJACK ONLINE</h1><p>เล่น 21 ออนไลน์กับเพื่อนแบบ P2P (ไม่ต้องติดตั้ง!)</p></div>
+<div class="err" id="login-error"></div>
+<div class="fg"><label class="fl">ชื่อผู้ใช้</label><input type="text" class="fi" id="username-input" placeholder="ตั้งชื่อผู้ใช้" value="Player"></div>
+<div style="display:flex;gap:12px">
+<button class="btn btn-pri" onclick="createRoom()" style="flex:1">🏠 สร้างห้อง</button>
+<button class="btn btn-sec" onclick="showJoin()" style="flex:1">🚪 เข้าห้อง</button>
+</div>
+<div style="margin-top:20px;color:var(--text2);font-size:0.85em;text-align:center">
+<p>💡 สร้างห้อง → ส่งรหัสให้เพื่อน → เพื่อนกรอกรหัสเข้ามา</p>
+</div>
+</div>
+</div>
+</div>
+
+<!-- SCREEN 2: JOIN ROOM -->
+<div class="screen" id="screen-join">
+<div class="auth">
+<div class="auth-box">
+<div class="auth-logo"><h1>🚪 เข้าห้อง</h1><p>กรอกรหัสห้องที่เพื่อนส่งมา</p></div>
+<div class="err" id="join-error"></div>
+<div class="fg"><label class="fl">รหัสห้อง (Room ID)</label><input type="text" class="fi" id="join-room-id" placeholder="เช่น ABC123" style="text-transform:uppercase;letter-spacing:2px;text-align:center"></div>
+<div style="display:flex;gap:12px">
+<button class="btn btn-pri" onclick="joinRoom()">🚀 เข้าร่วม</button>
+<button class="btn btn-sec" onclick="showScreen('screen-login')">↩️ กลับ</button>
+</div>
+</div>
+</div>
+</div>
+
+<!-- SCREEN 3: LOBBY -->
+<div class="screen" id="screen-lobby">
+<div class="top">
+<div class="logo-s">🎰 BLACKJACK ONLINE</div>
+<div class="ubar">
+<div class="cpill"><span>👤</span><span id="lobby-username">Player</span></div>
+<button class="btn btn-sm btn-sec" onclick="location.reload()">🔄 รีเซ็ต</button>
+</div>
+</div>
+<div class="lc">
+<div class="room-id-box">
+<h3>🏠 รหัสห้องของคุณ</h3>
+<div class="room-id-display" id="room-id-display">---</div>
+<button class="copy-btn" onclick="copyRoomId()">📋 คัดลอกรหัส</button>
+<p class="share-text">ส่งรหัสนี้ให้เพื่อนเพื่อเข้าร่วมห้อง</p>
+</div>
+
+<div class="players-list" id="players-list"></div>
+
+<div style="text-align:center;margin-top:24px">
+<button class="btn btn-gold" id="btn-start-game" onclick="startGame()" style="max-width:300px;margin:0 auto;font-size:1.2em;padding:16px" disabled>🎮 เริ่มเกม (ต้องมี 2 คนขึ้นไป)</button>
+</div>
+</div>
+</div>
+
+<!-- SCREEN 4: GAME -->
+<div class="screen" id="screen-game">
+<div class="top">
+<div class="logo-s">🎰 BLACKJACK ONLINE</div>
+<div style="display:flex;align-items:center;gap:12px">
+<span style="color:var(--text2)">ห้อง: <strong id="game-room-id" style="color:var(--text)">-</strong></span>
+<div class="cpill"><span>💰</span><span id="game-credit">1000</span></div>
+<button class="btn btn-sm btn-sec" onclick="location.reload()">🚪 ออก</button>
+</div>
+</div>
+<div class="gl">
+<div class="sb">
+<div class="ss">
+<div class="st">💰 เดิมพัน</div>
+<div class="big"><span>💎</span><input type="number" class="bi" id="bet-amount" value="100" min="10" step="10"></div>
+<div class="bm"><div class="bmx" onclick="setBet(0.5)">½</div><div class="bmx" onclick="setBet(2)">2x</div><div class="bmx" onclick="setBet(5)">5x</div></div>
+<div class="st">🎮 การกระทำ</div>
+<div class="ag">
+<button class="ab" id="btn-hit" onclick="playerHit()" disabled><span>🃏</span><span>Hit</span></button>
+<button class="ab" id="btn-stand" onclick="playerStand()" disabled><span>✋</span><span>Stand</span></button>
+<button class="ab" id="btn-double" onclick="playerDouble()" disabled><span>💎</span><span>Double</span></button>
+<button class="ab" id="btn-ready" onclick="playerReady()"><span>✅</span><span>พร้อม!</span></button>
+</div>
+<button class="pbb" id="btn-start-round" onclick="playerReady()">✅ กดพร้อมเพื่อเริ่ม</button>
+</div>
+<div class="ss">
+<div class="st">💬 แชท</div>
+<div class="chat-box" id="chat-box"></div>
+<div class="chat-input"><input type="text" id="chat-input" placeholder="พิมพ์ข้อความ..." onkeypress="if(event.key==='Enter')sendChat()"><button onclick="sendChat()">ส่ง</button></div>
+</div>
+</div>
+<div class="gt">
+<div class="tf" id="table-felt">
+<div class="ha"><div class="hl">🤵 Dealer</div><div class="hs" id="dealer-score">?</div><div class="cr" id="dealer-cards"></div></div>
+<div class="tc"><div class="mt">BLACKJACK PAYS 3 TO 2</div><div class="st">INSURANCE PAYS 2 TO 1</div></div>
+<div class="ha"><div class="cr" id="player-cards"></div><div class="hs" id="player-score">-</div><div class="hl" id="player-label">👤 คุณ</div></div>
+</div>
+<div class="table-players" id="table-players"></div>
+<div class="ro hidden" id="result-overlay">
+<div class="rt" id="result-title"></div>
+<div class="ra" id="result-amount"></div>
+<div style="margin-top:16px;color:var(--text2);font-size:0.9em">เริ่มรอบใหม่ในอีก 5 วินาที...</div>
+</div>
+</div>
+</div>
+</div>
+
+<script>
+// ===== PEERJS SETUP =====
+let peer = null;
+let myId = null;
+let connections = {};
+let isHost = false;
+let roomId = null;
+let myUsername = localStorage.getItem('bj_username') || 'Player';
+let myCredit = 1000;
+let players = {};
+let gameState = null;
+let myBet = 0;
+let myHand = [];
+let myScore = 0;
+let myStatus = 'waiting';
+let currentTurn = null;
+let deck = [];
+let dealerHand = [];
+
+const SUITS = ['♠', '♥', '♦', '♣'];
+const VALUES = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+
+// ===== INIT =====
+document.getElementById('username-input').value = myUsername;
+
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function updateStatus(status, text) {
+  const el = document.getElementById('conn-status');
+  el.className = 'conn-status ' + status;
+  el.textContent = text;
+}
+
+// ===== PEER CONNECTION =====
+function initPeer(id = null) {
+  updateStatus('connecting', '🟡 Connecting...');
+
+  peer = new Peer(id, {
+    host: '0.peerjs.com',
+    port: 443,
+    secure: true,
+    config: {
+      iceServers: [
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' }
+      ]
+    }
+  });
+
+  peer.on('open', (id) => {
+    myId = id;
+    updateStatus('online', '🟢 Online');
+    console.log('My ID:', id);
+  });
+
+  peer.on('connection', (conn) => {
+    handleConnection(conn);
+  });
+
+  peer.on('error', (err) => {
+    console.error('Peer error:', err);
+    updateStatus('offline', '🔴 Error');
+    document.getElementById('login-error').textContent = '❌ ' + err.message;
+  });
+}
+
+function handleConnection(conn) {
+  connections[conn.peer] = conn;
+
+  conn.on('open', () => {
+    console.log('Connected to:', conn.peer);
+    if (isHost) {
+      conn.send({ type: 'players', players: getPlayersList() });
+      broadcastPlayers();
+    }
+  });
+
+  conn.on('data', (data) => {
+    handleData(conn.peer, data);
+  });
+
+  conn.on('close', () => {
+    console.log('Disconnected:', conn.peer);
+    delete players[conn.peer];
+    delete connections[conn.peer];
+    updatePlayersList();
+    if (isHost) broadcastPlayers();
+  });
+}
+
+function connectToPeer(peerId) {
+  if (peerId === myId || connections[peerId]) return;
+  const conn = peer.connect(peerId, { reliable: true });
+  handleConnection(conn);
+}
+
+function broadcast(data) {
+  Object.values(connections).forEach(conn => {
+    if (conn.open) conn.send(data);
+  });
+}
+
+function sendTo(peerId, data) {
+  if (connections[peerId] && connections[peerId].open) {
+    connections[peerId].send(data);
+  }
+}
+
+// ===== DATA HANDLING =====
+function handleData(from, data) {
+  console.log('Received:', data.type, 'from', from);
+
+  switch(data.type) {
+    case 'players':
+      players = data.players;
+      updatePlayersList();
+      break;
+    case 'player-joined':
+      players[data.player.id] = data.player;
+      updatePlayersList();
+      addChat('📢', 'ระบบ', data.player.username + ' เข้ามาในห้อง');
+      break;
+    case 'player-left':
+      delete players[data.playerId];
+      updatePlayersList();
+      addChat('📢', 'ระบบ', 'มีผู้เล่นออกจากห้อง');
+      break;
+    case 'chat':
+      addChat('💬', data.username, data.message);
+      break;
+    case 'game-start':
+      startGameLocal(data);
+      break;
+    case 'card-dealt':
+      dealCardTo(data.playerId, data.card);
+      break;
+    case 'turn-change':
+      currentTurn = data.playerId;
+      highlightTurn(data.playerId);
+      break;
+    case 'dealer-reveal':
+      revealDealer(data.hand);
+      break;
+    case 'dealer-card':
+      addDealerCard(data.card);
+      break;
+    case 'game-ended':
+      showResults(data);
+      break;
+    case 'round-reset':
+      resetRound();
+      break;
+    case 'player-ready':
+      players[data.playerId].status = 'ready';
+      players[data.playerId].bet = data.bet;
+      updatePlayersList();
+      addChat('📢', 'ระบบ', players[data.playerId].username + ' พร้อมแล้ว!');
+      break;
+    case 'player-action':
+      handlePlayerAction(data.playerId, data.action, data.data);
+      break;
+  }
+}
+
+// ===== ROOM MANAGEMENT =====
+function createRoom() {
+  myUsername = document.getElementById('username-input').value.trim() || 'Player';
+  localStorage.setItem('bj_username', myUsername);
+
+  isHost = true;
+  initPeer();
+
+  peer.on('open', (id) => {
+    roomId = id.substring(0, 6).toUpperCase();
+    players[myId] = { id: myId, username: myUsername, credit: myCredit, status: 'waiting', bet: 0, host: true };
+
+    document.getElementById('room-id-display').textContent = roomId;
+    document.getElementById('lobby-username').textContent = myUsername;
+    document.getElementById('game-room-id').textContent = roomId;
+    showScreen('screen-lobby');
+    updatePlayersList();
+  });
+}
+
+function showJoin() {
+  myUsername = document.getElementById('username-input').value.trim() || 'Player';
+  localStorage.setItem('bj_username', myUsername);
+  showScreen('screen-join');
+}
+
+function joinRoom() {
+  const inputRoomId = document.getElementById('join-room-id').value.trim().toUpperCase();
+  if (!inputRoomId) {
+    document.getElementById('join-error').textContent = '❌ กรุณากรอกรหัสห้อง';
+    return;
+  }
+
+  isHost = false;
+  initPeer();
+
+  peer.on('open', () => {
+    roomId = inputRoomId;
+    document.getElementById('game-room-id').textContent = roomId;
+    document.getElementById('join-error').textContent = '⚠️ กรุณาให้เจ้าของห้องส่งลิงก์เต็มมา (คลิก "คัดลอกรหัส")';
+  });
+}
+
+function getPlayersList() {
+  return players;
+}
+
+function broadcastPlayers() {
+  broadcast({ type: 'players', players: players });
+}
+
+function updatePlayersList() {
+  const container = document.getElementById('players-list');
+  const tableContainer = document.getElementById('table-players');
+
+  if (container) {
+    container.innerHTML = Object.values(players).map(p => `
+      <div class="player-tag ${p.host ? 'host' : ''} ${p.id === myId ? 'me' : ''}">
+        <div class="dot"></div>
+        <span>${p.username} ${p.host ? '(Host)' : ''} ${p.id === myId ? '(คุณ)' : ''}</span>
+      </div>
+    `).join('');
+
+    const btn = document.getElementById('btn-start-game');
+    if (btn) btn.disabled = Object.keys(players).length < 2;
+  }
+
+  if (tableContainer) {
+    tableContainer.innerHTML = Object.values(players).map(p => `
+      <div class="tp ${p.id === currentTurn ? 'active' : ''}" id="player-${p.id}">
+        <div class="tpn">${p.username} ${p.id === myId ? '(คุณ)' : ''}</div>
+        <div class="tpb">💰 ${p.bet || 0}</div>
+        <div class="tpc" id="cards-${p.id}"></div>
+        <div class="tps" id="status-${p.id}">${p.status === 'waiting' ? '⏳ รอ...' : p.status === 'ready' ? '✅ พร้อม' : '🎮 เล่น'}</div>
+      </div>
+    `).join('');
+  }
+}
+
+function copyRoomId() {
+  const text = document.getElementById('room-id-display').textContent;
+  navigator.clipboard.writeText(text).then(() => {
+    alert('📋 คัดลอกรหัสห้องแล้ว: ' + text);
+  });
+}
+
+// ===== GAME LOGIC =====
+function createDeck() {
+  const deck = [];
+  for (const suit of SUITS) {
+    for (const value of VALUES) {
+      deck.push({ suit, value, numeric: getCardValue(value) });
+    }
+  }
+  return shuffle(deck);
+}
+
+function shuffle(deck) {
+  for (let i = deck.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [deck[i], deck[j]] = [deck[j], deck[i]];
+  }
+  return deck;
+}
+
+function getCardValue(value) {
+  if (value === 'A') return 11;
+  if (['J', 'Q', 'K'].includes(value)) return 10;
+  return parseInt(value);
+}
+
+function calculateScore(hand) {
+  let score = 0, aces = 0;
+  for (const card of hand) {
+    score += card.numeric;
+    if (card.value === 'A') aces++;
+  }
+  while (score > 21 && aces > 0) { score -= 10; aces--; }
+  return score;
+}
+
+function isBlackjack(hand) {
+  return hand.length === 2 && calculateScore(hand) === 21;
+}
+
+// ===== GAME ACTIONS =====
+function startGame() {
+  if (!isHost) return;
+
+  deck = createDeck();
+  dealerHand = [];
+
+  Object.values(players).forEach(p => {
+    p.hand = [];
+    p.score = 0;
+    if (p.status === 'ready') {
+      p.status = 'playing';
+      p.hand.push(deck.pop(), deck.pop());
+      p.score = calculateScore(p.hand);
+      if (isBlackjack(p.hand)) p.status = 'blackjack';
+    }
+  });
+
+  dealerHand.push(deck.pop(), deck.pop());
+
+  const activePlayers = Object.values(players).filter(p => p.status === 'playing');
+  if (activePlayers.length === 0) {
+    endGame();
+    return;
+  }
+
+  currentTurn = activePlayers[0].id;
+
+  broadcast({
+    type: 'game-start',
+    dealerCard: dealerHand[0],
+    players: Object.values(players).map(p => ({
+      id: p.id, hand: p.hand, score: p.score, status: p.status
+    })),
+    firstTurn: currentTurn
+  });
+
+  startGameLocal({
+    dealerCard: dealerHand[0],
+    players: Object.values(players).map(p => ({
+      id: p.id, hand: p.hand, score: p.score, status: p.status
+    })),
+    firstTurn: currentTurn
+  });
+}
+
+function startGameLocal(data) {
+  showScreen('screen-game');
+
+  document.getElementById('result-overlay').classList.add('hidden');
+  document.getElementById('dealer-cards').innerHTML = '';
+  document.getElementById('player-cards').innerHTML = '';
+  document.getElementById('dealer-score').textContent = '?';
+  document.getElementById('player-score').textContent = '-';
+
+  if (data.dealerCard) {
+    document.getElementById('dealer-cards').innerHTML = cardHTML(data.dealerCard) + '<div class="pc pcb"></div>';
+  }
+
+  data.players.forEach(p => {
+    players[p.id] = { ...players[p.id], ...p };
+    const cardsEl = document.getElementById('cards-' + p.id);
+    if (cardsEl) cardsEl.innerHTML = p.hand.map(c => miniCard(c)).join('');
+    const statusEl = document.getElementById('status-' + p.id);
+    if (statusEl) statusEl.textContent = p.status === 'blackjack' ? '🎉 Blackjack!' : 'แต้ม: ' + p.score;
+
+    if (p.id === myId) {
+      myHand = [...p.hand];
+      myScore = p.score;
+      myStatus = p.status;
+      document.getElementById('player-cards').innerHTML = p.hand.map(c => cardHTML(c)).join('');
+      document.getElementById('player-score').textContent = p.score;
+    }
+  });
+
+  currentTurn = data.firstTurn;
+  highlightTurn(currentTurn);
+
+  document.getElementById('btn-start-round').style.display = 'none';
+}
+
+function playerReady() {
+  const bet = parseInt(document.getElementById('bet-amount').value);
+  if (bet > myCredit) {
+    alert('เครดิตไม่พอ!');
+    return;
+  }
+
+  myBet = bet;
+  myCredit -= bet;
+  myStatus = 'ready';
+  players[myId].status = 'ready';
+  players[myId].bet = bet;
+
+  document.getElementById('game-credit').textContent = myCredit;
+  document.getElementById('btn-ready').disabled = true;
+  document.getElementById('btn-start-round').disabled = true;
+  document.getElementById('btn-start-round').textContent = '⏳ รอผู้เล่นอื่น...';
+
+  broadcast({ type: 'player-ready', playerId: myId, bet });
+
+  if (isHost) checkAllReady();
+}
+
+function checkAllReady() {
+  const allReady = Object.values(players).every(p => p.status === 'ready');
+  if (allReady && Object.keys(players).length >= 2) {
+    setTimeout(() => startGame(), 1000);
+  }
+}
+
+function playerHit() {
+  if (currentTurn !== myId) return;
+
+  const card = deck.pop();
+  myHand.push(card);
+  myScore = calculateScore(myHand);
+
+  broadcast({ type: 'player-action', playerId: myId, action: 'hit', data: { card, score: myScore } });
+  handlePlayerAction(myId, 'hit', { card, score: myScore });
+
+  if (myScore > 21) {
+    myStatus = 'bust';
+    if (isHost) nextTurn();
+  }
+}
+
+function playerStand() {
+  if (currentTurn !== myId) return;
+  myStatus = 'stand';
+  broadcast({ type: 'player-action', playerId: myId, action: 'stand' });
+  if (isHost) nextTurn();
+}
+
+function playerDouble() {
+  if (currentTurn !== myId) return;
+  if (myCredit < myBet) {
+    alert('เครดิตไม่พอ!');
+    return;
+  }
+
+  myCredit -= myBet;
+  myBet *= 2;
+  document.getElementById('game-credit').textContent = myCredit;
+
+  const card = deck.pop();
+  myHand.push(card);
+  myScore = calculateScore(myHand);
+
+  broadcast({ type: 'player-action', playerId: myId, action: 'double', data: { card, score: myScore, bet: myBet } });
+  handlePlayerAction(myId, 'double', { card, score: myScore, bet: myBet });
+
+  if (myScore > 21) myStatus = 'bust';
+  else myStatus = 'stand';
+
+  if (isHost) nextTurn();
+}
+
+function handlePlayerAction(playerId, action, data) {
+  const p = players[playerId];
+  if (!p) return;
+
+  if (action === 'hit' || action === 'double') {
+    p.hand.push(data.card);
+    p.score = data.score;
+
+    const cardsEl = document.getElementById('cards-' + playerId);
+    if (cardsEl) cardsEl.innerHTML += miniCard(data.card);
+    const statusEl = document.getElementById('status-' + playerId);
+    if (statusEl) statusEl.textContent = 'แต้ม: ' + data.score;
+
+    if (playerId === myId) {
+      document.getElementById('player-cards').innerHTML += cardHTML(data.card);
+      document.getElementById('player-score').textContent = data.score;
+    }
+  }
+
+  if (action === 'double') {
+    p.bet = data.bet;
+    const betEl = document.querySelector('#player-' + playerId + ' .tpb');
+    if (betEl) betEl.textContent = '💰 ' + data.bet;
+  }
+
+  if (action === 'stand') {
+    p.status = 'stand';
+  }
+}
+
+function nextTurn() {
+  const playerIds = Object.keys(players);
+  const currentIdx = playerIds.indexOf(currentTurn);
+
+  let found = false;
+  for (let i = 1; i <= playerIds.length; i++) {
+    const idx = (currentIdx + i) % playerIds.length;
+    const pid = playerIds[idx];
+    if (players[pid].status === 'playing') {
+      currentTurn = pid;
+      found = true;
+      break;
+    }
+  }
+
+  if (!found) {
+    currentTurn = null;
+    dealerTurn();
+  } else {
+    broadcast({ type: 'turn-change', playerId: currentTurn });
+    highlightTurn(currentTurn);
+  }
+}
+
+function dealerTurn() {
+  broadcast({ type: 'dealer-reveal', hand: dealerHand });
+  revealDealer(dealerHand);
+
+  let dealerScore = calculateScore(dealerHand);
+
+  const deal = () => {
+    if (dealerScore < 17) {
+      setTimeout(() => {
+        const card = deck.pop();
+        dealerHand.push(card);
+        dealerScore = calculateScore(dealerHand);
+        broadcast({ type: 'dealer-card', card });
+        addDealerCard(card);
+        deal();
+      }, 1000);
+    } else {
+      setTimeout(() => endGame(), 1000);
+    }
+  };
+  deal();
+}
+
+function endGame() {
+  const dealerScore = calculateScore(dealerHand);
+  const results = [];
+
+  Object.values(players).forEach(p => {
+    let result = '', winAmount = 0;
+
+    if (p.status === 'bust') {
+      result = 'lose'; winAmount = -p.bet;
+    } else if (p.status === 'blackjack') {
+      if (dealerScore === 21 && dealerHand.length === 2) {
+        result = 'draw'; winAmount = 0; p.credit += p.bet;
+      } else {
+        result = 'blackjack'; winAmount = Math.floor(p.bet * 1.5);
+        p.credit += p.bet + winAmount;
+      }
+    } else if (dealerScore > 21) {
+      result = 'win'; winAmount = p.bet;
+      p.credit += p.bet + winAmount;
+    } else if (p.score > dealerScore) {
+      result = 'win'; winAmount = p.bet;
+      p.credit += p.bet + winAmount;
+    } else if (p.score < dealerScore) {
+      result = 'lose'; winAmount = -p.bet;
+    } else {
+      result = 'draw'; winAmount = 0; p.credit += p.bet;
+    }
+
+    results.push({ playerId: p.id, result, winAmount });
+
+    if (p.id === myId) {
+      myCredit = p.credit;
+      document.getElementById('game-credit').textContent = myCredit;
+    }
+
+    p.bet = 0; p.ready = false; p.status = 'waiting';
+  });
+
+  broadcast({ type: 'game-ended', results, dealerScore, dealerHand });
+  showResults({ results, dealerScore });
+}
+
+function highlightTurn(playerId) {
+  document.querySelectorAll('.tp').forEach(el => el.classList.remove('active'));
+  const el = document.getElementById('player-' + playerId);
+  if (el) el.classList.add('active');
+
+  const isMyTurn = playerId === myId;
+  document.getElementById('btn-hit').disabled = !isMyTurn;
+  document.getElementById('btn-stand').disabled = !isMyTurn;
+  document.getElementById('btn-double').disabled = !isMyTurn;
+
+  if (isMyTurn) addChat('🔔', 'ระบบ', 'ถึงตาคุณแล้ว!');
+}
+
+function revealDealer(hand) {
+  document.getElementById('dealer-cards').innerHTML = hand.map(c => cardHTML(c)).join('');
+}
+
+function addDealerCard(card) {
+  document.getElementById('dealer-cards').innerHTML += cardHTML(card);
+}
+
+function showResults(data) {
+  const myResult = data.results.find(r => r.playerId === myId);
+  if (myResult) {
+    const overlay = document.getElementById('result-overlay');
+    const title = document.getElementById('result-title');
+    const amount = document.getElementById('result-amount');
+
+    let resultClass = '', amountClass = '';
+    switch(myResult.result) {
+      case 'win': title.textContent = '🎉 ชนะ!'; resultClass = 'w'; amountClass = 'pos'; break;
+      case 'blackjack': title.textContent = '🎰 Blackjack!'; resultClass = 'bj'; amountClass = 'pos'; break;
+      case 'lose': title.textContent = '😢 แพ้!'; resultClass = 'l'; amountClass = 'neg'; break;
+      case 'draw': title.textContent = '🤝 เสมอ!'; resultClass = 'd'; amountClass = 'pos'; break;
+    }
+
+    title.className = 'rt ' + resultClass;
+    amount.textContent = (myResult.winAmount > 0 ? '+' : '') + myResult.winAmount + ' บาท';
+    amount.className = 'ra ' + amountClass;
+    overlay.className = 'ro ' + resultClass;
+    overlay.classList.remove('hidden');
+  }
+
+  data.results.forEach(r => {
+    const el = document.getElementById('player-' + r.playerId);
+    if (el) {
+      el.classList.remove('active');
+      if (r.result === 'win' || r.result === 'blackjack') el.classList.add('winner');
+      else if (r.result === 'lose') el.classList.add('loser');
+    }
+  });
+
+  document.getElementById('dealer-score').textContent = data.dealerScore;
+  addChat('🏆', 'ระบบ', 'รอบจบแล้ว! เริ่มรอบใหม่ใน 5 วินาที');
+
+  setTimeout(() => {
+    if (isHost) {
+      broadcast({ type: 'round-reset' });
+      resetRound();
+    }
+  }, 5000);
+}
+
+function resetRound() {
+  document.getElementById('result-overlay').classList.add('hidden');
+  document.getElementById('dealer-cards').innerHTML = '';
+  document.getElementById('player-cards').innerHTML = '';
+  document.getElementById('dealer-score').textContent = '?';
+  document.getElementById('player-score').textContent = '-';
+  document.getElementById('btn-ready').disabled = false;
+  document.getElementById('btn-start-round').style.display = 'block';
+  document.getElementById('btn-start-round').disabled = false;
+  document.getElementById('btn-start-round').textContent = '✅ กดพร้อมเพื่อเริ่ม';
+  document.getElementById('btn-hit').disabled = true;
+  document.getElementById('btn-stand').disabled = true;
+  document.getElementById('btn-double').disabled = true;
+
+  myHand = []; myScore = 0; myStatus = 'waiting'; myBet = 0; currentTurn = null;
+
+  document.querySelectorAll('.tp').forEach(el => el.classList.remove('winner', 'loser'));
+
+  Object.values(players).forEach(p => {
+    p.hand = []; p.score = 0; p.bet = 0; p.ready = false; p.status = 'waiting';
+    const cardsEl = document.getElementById('cards-' + p.id);
+    if (cardsEl) cardsEl.innerHTML = '';
+    const statusEl = document.getElementById('status-' + p.id);
+    if (statusEl) statusEl.textContent = '⏳ รอ...';
+  });
+
+  addChat('🎮', 'ระบบ', 'รอบใหม่เริ่มแล้ว! กดพร้อมเพื่อเล่น');
+}
+
+// ===== UI HELPERS =====
+function setBet(multiplier) {
+  const input = document.getElementById('bet-amount');
+  input.value = Math.floor(parseInt(input.value) * multiplier);
+}
+
+function cardHTML(card) {
+  const isRed = card.suit === '♥' || card.suit === '♦';
+  return `<div class="pc ${isRed ? 'r' : 'bk'}"><div class="cct">${card.value}${card.suit}</div><div class="cc">${card.suit}</div><div class="ccb">${card.value}${card.suit}</div></div>`;
+}
+
+function miniCard(card) {
+  const isRed = card.suit === '♥' || card.suit === '♦';
+  return `<div class="mc ${isRed ? 'r' : 'bk'}">${card.value}${card.suit}</div>`;
+}
+
+function addChat(emoji, name, msg) {
+  const box = document.getElementById('chat-box');
+  if (!box) return;
+  const div = document.createElement('div');
+  div.className = 'chat-msg';
+  div.innerHTML = `<span class="name">${emoji} ${name}:</span> ${msg}`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function sendChat() {
+  const input = document.getElementById('chat-input');
+  const msg = input.value.trim();
+  if (msg) {
+    addChat('💬', myUsername, msg);
+    broadcast({ type: 'chat', username: myUsername, message: msg });
+    input.value = '';
+  }
+}
+</script>
+</body>
+</html>
